@@ -1,6 +1,7 @@
 package juloo.keyboard2.suggestions;
 
 import android.content.Context;
+import android.graphics.Typeface;
 import android.os.Build.VERSION;
 import android.text.InputType;
 import android.util.AttributeSet;
@@ -42,6 +43,9 @@ public class CandidatesView extends LinearLayout
 
   TextView _lang_name_view;
 
+  /** Bold the main candidate when the space bar uses it. */
+  boolean _highlight_main = false;
+
   public CandidatesView(Context context, AttributeSet attrs)
   {
     super(context, attrs);
@@ -74,6 +78,8 @@ public class CandidatesView extends LinearLayout
       if (_items[i] != null)
       {
         v.setText(_items[i]);
+        boolean highlight = _highlight_main && i == 0 && s_count > 1;
+        v.setTypeface(highlight ? Typeface.DEFAULT_BOLD : null);
         v.setVisibility(View.VISIBLE);
       }
       else
@@ -82,7 +88,8 @@ public class CandidatesView extends LinearLayout
       }
     }
     int dict_vis =
-      (should_show_dictionary_switch && s.count == 0) ? View.VISIBLE : View.GONE;
+      (should_show_dictionary_switch && s.count == 0
+       && s.emoji_suggestion == null) ? View.VISIBLE : View.GONE;
     _dictionary_switch_button.setVisibility(dict_vis);
     _lang_name_view.setVisibility(dict_vis);
   }
@@ -101,11 +108,13 @@ public class CandidatesView extends LinearLayout
     clear_candidates();
     // The status message indicates whether the dictionaries should be
     // installed.
-    if (config.current_dictionary == null)
+    if (config.current_dictionary == null
+        && config.current_dictionary_name == null)
       inflate_status_no_dict(config);
     else if (_status_no_dict != null)
       _status_no_dict.setVisibility(View.GONE);
     should_show_dictionary_switch = config.should_show_dictionary_switch;
+    _highlight_main = config.space_bar_auto_complete;
     set_sizes(config);
     SupportedDictionaries sd = SupportedDictionaries.get(getResources());
     if (config.current_dictionary_name == null)
@@ -169,6 +178,22 @@ public class CandidatesView extends LinearLayout
               Config.globalConfig().handler.suggestion_entered(it);
           }
         });
+    // Long press on a word candidate forgets it in the personal dictionary.
+    if (item_index < Suggestions.MAX_COUNT)
+    {
+      v.setOnLongClickListener(new View.OnLongClickListener()
+          {
+            @Override
+            public boolean onLongClick(View _v)
+            {
+              String it = _items[item_index];
+              if (it == null)
+                return false;
+              Config.globalConfig().handler.suggestion_forgotten(it);
+              return true;
+            }
+          });
+    }
     v.setVisibility(View.GONE);
     _item_views[item_index] = v;
   }

@@ -56,6 +56,10 @@ public class Keyboard2 extends InputMethodService
 
   private FoldStateTracker _foldStateTracker;
 
+  /** Incremented on each dictionary refresh to drop stale background loads. */
+  private int _dictionary_load_id = 0;
+  private int _second_dictionary_load_id = 0;
+
   /** Layout currently visible before it has been modified. */
   KeyboardData current_layout_unmodified()
   {
@@ -194,7 +198,59 @@ public class Keyboard2 extends InputMethodService
     if (dict_name == null)
       dict_name = (_config.device_locales.default_ != null) ?
         _config.device_locales.default_.dictionary : null;
-    _dictionaries.set_current_dictionary(_config, dict_name);
+    final int load_id = ++_dictionary_load_id;
+    if (dict_name == null || _dictionaries.is_loaded(dict_name))
+    {
+      _dictionaries.set_current_dictionary(_config, dict_name);
+      refresh_second_dictionary();
+      return;
+    }
+    // Loading a dictionary can take some time on big files. Do it in the
+    // background and keep the name so the language is displayed meanwhile.
+    final String name = dict_name;
+    _config.current_dictionary = null;
+    _config.emoji_dictionary = null;
+    _config.current_dictionary_name = name;
+    _dictionaries.load_async(name, new Runnable()
+        {
+          public void run()
+          {
+            if (load_id != _dictionary_load_id)
+              return; // A newer dictionary was selected in the meantime.
+            _dictionaries.set_current_dictionary(_config, name);
+            refresh_candidates_view();
+            _keyeventhandler.dictionary_changed();
+          }
+        });
+    refresh_second_dictionary();
+  }
+
+  /** Load the dictionary that is queried in addition to the current one. */
+  private void refresh_second_dictionary()
+  {
+    String name = _config.second_dictionary_name;
+    // The current dictionary is already queried.
+    if (name != null && name.equals(_config.current_dictionary_name))
+      name = null;
+    final int load_id = ++_second_dictionary_load_id;
+    if (name == null || _dictionaries.is_loaded(name))
+    {
+      _dictionaries.set_second_dictionary(_config, name);
+      return;
+    }
+    final String second = name;
+    _config.second_dictionary = null;
+    _dictionaries.load_async(second, new Runnable()
+        {
+          public void run()
+          {
+            if (load_id != _second_dictionary_load_id)
+              return;
+            _dictionaries.set_second_dictionary(_config, second);
+            refresh_candidates_view();
+            _keyeventhandler.dictionary_changed();
+          }
+        });
   }
 
   /** Remember and apply the dictionary chosen by the user for the current
