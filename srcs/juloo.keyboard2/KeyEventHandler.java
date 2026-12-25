@@ -52,8 +52,10 @@ public final class KeyEventHandler
   {
     InputConnection ic = _recv.getCurrentInputConnection();
     _autocap.started(_config, ic);
-    _typedword.started(_config, ic);
+    // Must be called before [_typedword.started()] because that call reports
+    // the word already in the editor to the suggestions.
     _suggestions.started();
+    _typedword.started(_config, ic);
     _move_cursor_force_fallback =
       _config.editor_config.should_move_cursor_force_fallback;
     _last_action = null;
@@ -138,6 +140,7 @@ public final class KeyEventHandler
 
   public void suggestion_entered(String text, boolean add_space_after)
   {
+    String suggestion = text;
     if (add_space_after)
       text = text + " ";
     String old = _typedword.get();
@@ -145,7 +148,19 @@ public final class KeyEventHandler
     replace_surrounding_text(old.length() + cur_rel, -cur_rel, text);
     last_replaced_word = old;
     last_replacement_word_len = text.length();
+    last_entered_suggestion = suggestion;
     _next_last_action = LastAction.SUGGESTION_ENTERED;
+    // Learn the word and show the predictions for the next one.
+    _suggestions.word_completed(suggestion);
+    _suggestions.currently_typed_word(_typedword.get());
+  }
+
+  /** Remove a candidate from the personal dictionary. */
+  @Override
+  public void suggestion_forgotten(String text)
+  {
+    _suggestions.forget_word(text);
+    _suggestions.currently_typed_word(_typedword.get());
   }
 
   @Override
@@ -547,6 +562,8 @@ public final class KeyEventHandler
       enter a suggestion (with the space bar or the candidates view) or [null]
       otherwise. */
   String last_replaced_word = null;
+  /** The suggestion that replaced [last_replaced_word]. */
+  String last_entered_suggestion = null;
   /** Length of the text before the cursor that should be replaced by
       backspace. */
   int last_replacement_word_len = 0;
@@ -567,6 +584,8 @@ public final class KeyEventHandler
         return;
       }
     }
+    // Learn the word that the user just finished typing.
+    _suggestions.word_completed(_typedword.get());
     send_text(" ");
   }
 
@@ -577,7 +596,10 @@ public final class KeyEventHandler
         && last_replaced_word != null)
     {
       replace_surrounding_text(last_replacement_word_len, 0, last_replaced_word + " ");
+      _suggestions.word_undone(last_entered_suggestion, last_replaced_word);
+      _suggestions.currently_typed_word(_typedword.get());
       last_replaced_word = null;
+      last_entered_suggestion = null;
       _next_last_action = LastAction.SUGGESTION_UNDO;
     }
     else

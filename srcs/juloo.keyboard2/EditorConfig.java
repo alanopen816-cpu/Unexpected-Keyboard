@@ -39,6 +39,8 @@ public final class EditorConfig
   /** Suggestions. */
   // Doesn't override [_config.suggestions_enabled].
   public boolean should_show_candidates_view;
+  /** Whether the editor asked to not learn new words (incognito fields). */
+  public boolean no_personalized_learning;
 
   public EditorConfig() {}
 
@@ -101,6 +103,8 @@ public final class EditorConfig
     initial_sel_end = info.initialSelEnd;
     /* Suggestions */
     should_show_candidates_view = CandidatesView.should_show(info);
+    no_personalized_learning =
+      (info.imeOptions & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0;
   }
 
   String actionLabel_of_imeAction(int action, Resources res)

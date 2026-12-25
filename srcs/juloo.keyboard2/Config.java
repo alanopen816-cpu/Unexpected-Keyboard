@@ -88,6 +88,11 @@ public final class Config
   public DeviceLocales device_locales = null;
   public Cdict current_dictionary = null; // Might be 'null'.
   public Cdict emoji_dictionary = null; // Might be 'null'.
+  /** Dictionary queried in addition to [current_dictionary]. Might be
+      'null'. */
+  public Cdict second_dictionary = null;
+  /** Internal name of the second dictionary. Might be 'null'. */
+  public String second_dictionary_name = null;
   public String current_dictionary_name = null; // Internal name for the current dictionary
   /** Whether to show the dictionary switching button in the candidates view. */
   public boolean should_show_dictionary_switch = false;
@@ -206,6 +211,8 @@ public final class Config
     float screen_width_dp = dm.widthPixels / dm.density;
     wide_screen = screen_width_dp >= WIDE_DEVICE_THRESHOLD;
     split_layout = get_split_layout();
+    String second_dict = _prefs.getString("second_dictionary", "");
+    second_dictionary_name = second_dict.isEmpty() ? null : second_dict;
   }
 
   public int get_current_layout()
@@ -338,6 +345,7 @@ public final class Config
     public void key_up(KeyValue value, Pointers.Modifiers mods);
     public void mods_changed(Pointers.Modifiers mods);
     public void suggestion_entered(String text);
+    public void suggestion_forgotten(String text);
   }
 
   /** Config migrations. */
